@@ -2,11 +2,11 @@
 
 [![PlatformIO](https://img.shields.io/badge/PlatformIO-Build%20Passing-brightgreen.svg)](https://platformio.org/)
 [![Board](https://img.shields.io/badge/Board-ESP32--2432S028%20(CYD)-yellow.svg)](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display)
-[![Display](https://img.shields.io/badge/Display-ST7789%20%2F%20ILI9341%202.8%22-blue.svg)]()
+[![Display](https://img.shields.io/badge/Display-ST7789%202.8%22-blue.svg)]()
 [![Protocol](https://img.shields.io/badge/Protocol-HLP%2F1-orange.svg)]()
 [![Language](https://img.shields.io/badge/Language-C%2B%2B17%20%2F%20LVGL%208.3-red.svg)]()
 
-> **WazeHUD CYD** là một dự án cuối tuần (weekend project) xây dựng thiết bị hiển thị thông tin dẫn đường (Head-Up Display / Dashboard Display) rời trên bảng mạch phát triển giá rẻ **ESP32-2432S028** (thường gọi là *Cheap Yellow Display - CYD*), nhận dữ liệu thời gian thực trực tiếp từ ứng dụng **Waze Mod** qua kết nối **Bluetooth Classic (SPP)** và **WiFi WebSocket**.
+> **WazeHUD CYD** là một dự án cuối tuần (weekend project) xây dựng thiết bị hiển thị thông tin dẫn đường (Head-Up Display / Dashboard Display) rời trên bảng mạch phát triển giá rẻ **ESP32-2432S028** (thường gọi là *Cheap Yellow Display - CYD*), nhận dữ liệu thời gian thực trực tiếp từ ứng dụng **Waze Mod** qua kết nối **Bluetooth Classic (SPP)**. Transport WiFi WebSocket hiện **không được hỗ trợ**: bị tắt lúc biên dịch (`ENABLE_WIFI_TRANSPORT`, mặc định `0` trong `firmware/src/config.h`).
 
 ---
 
@@ -23,7 +23,7 @@ Chân thành cảm ơn đội ngũ phát triển và cộng đồng **Waze Mod V
 <p align="center">
   <img src="docs/images/hud-preview.png" alt="WazeHUD CYD v1.5.0 Final Showcase" width="560" />
   <br>
-  <em>Giao diện hiển thị thực tế của WazeHUD CYD v1.5.0 trên xe hơi: Cảnh báo Camera phạt nguội, tốc độ thực tế, biển giới hạn tốc độ thường trực 60 và nút LẬT hắt kính lái</em>
+  <em>Giao diện hiển thị thực tế của WazeHUD CYD v1.5.0 trên xe hơi: Cảnh báo Camera phạt nguội, tốc độ thực tế, biển giới hạn tốc độ thường trực 60 và chạm lật hắt kính lái</em>
 </p>
 
 ---
@@ -31,7 +31,7 @@ Chân thành cảm ơn đội ngũ phát triển và cộng đồng **Waze Mod V
 ## 📸 Tính năng nổi bật
 
 - **Kết nối Bluetooth Classic SPP tự động**: Pair thiết bị với tên `WazeHUD`, mở Waze Mod là tự nhận diện và stream dữ liệu tức thì ở tần số cao (8 Hz).
-- **Hỗ trợ kết nối phụ qua WiFi WebSocket**: Chạy server WebSocket `ws://<ip>:8765/hlp` song song.
+- **WiFi WebSocket (tùy chọn, đang tắt)**: Code server `ws://<ip>:8765/hlp` có trong mã nguồn nhưng bị tắt khi biên dịch (`ENABLE_WIFI_TRANSPORT = 0`); không phải transport được hỗ trợ.
 - **Giao diện Ngang (Landscape 320 × 240) tràn viền**: Tối ưu 100% diện tích màn hình 2.8", thiết kế hiện đại, độ tương phản cao chuyên dụng đặt taplo xe hơi ban ngày lẫn ban đêm.
 - **Hỗ trợ tiếng Việt đầy đủ Unicode**: Tên đường tiếng Việt có dấu (`Nguyễn Trãi`, `Khuất Duy Tiến`...), tự động cuộn chữ mượt mà nếu tên đường quá dài.
 - **Cảnh báo giao thông Việt Nam đặc thù**:
@@ -42,7 +42,7 @@ Chân thành cảm ơn đội ngũ phát triển và cộng đồng **Waze Mod V
   - Thanh cảnh báo khẩn cấp (Camera tốc độ, Camera phạt nguội, CSGT, Đoạn đường nguy hiểm...).
   - Giờ đến dự kiến (ETA) và Quãng đường còn lại.
 - **Tự động nhận diện mất kết nối**: Màn hình chuyển sang trạng thái chờ thông minh khi dừng điều hướng hoặc ngắt kết nối quá 3 giây.
-- **Tương thích cả 2 phiên bản CYD**: Hỗ trợ bản CYD 1-USB (ILI9341) và CYD 2-USB Type-C (ST7789).
+- **Tương thích cả 2 phiên bản CYD**: Build hiện tại chỉ nhắm tới driver ST7789 (`-DST7789_DRIVER=1` trong `platformio.ini`); chưa có build ILI9341.
 
 ---
 
@@ -53,9 +53,9 @@ Chân thành cảm ơn đội ngũ phát triển và cộng đồng **Waze Mod V
 | **Board mạch** | ESP32-2432S028 (CYD — Cheap Yellow Display) |
 | **SoC** | ESP32 Dual Core (Xtensa LX6, 240 MHz, 520 KB SRAM, 4 MB Flash) |
 | **Màn hình** | 2.8 inch LCD TFT, độ phân giải 320 × 240 px (Landscape) |
-| **Driver LCD** | ST7789 (cho bản 2 cổng USB Type-C + Micro) hoặc ILI9341 |
+| **Driver LCD** | ST7789 (theo `platformio.ini`; chưa hỗ trợ ILI9341) |
 | **Đèn nền (Backlight)** | Điều khiển độ sáng qua PWM GPIO 21 |
-| **Giao thức** | Bluetooth Classic 2.0+EDR (SPP) & WiFi 802.11 b/g/n |
+| **Giao thức** | Bluetooth Classic 2.0+EDR (SPP) — transport được hỗ trợ. WiFi 802.11 b/g/n: tắt lúc biên dịch |
 
 ---
 
@@ -86,7 +86,7 @@ WazeHUD/
         ├── config.h          ← Tập trung toàn bộ hằng số chân GPIO & thông số
         ├── lv_conf.h         ← Cấu hình đồ họa LVGL 8.3
         ├── hlp/              ← Tầng giao thức HLP/1 (parser snapshot, dev/hi/ping)
-        ├── transport/        ← Tầng truyền thông (Bluetooth SPP & WiFi Server)
+        ├── transport/        ← Tầng truyền thông (Bluetooth SPP; WiFi đang tắt)
         ├── display/          ← Tầng đồ họa HUD (LVGL widgets, icon, driver ST7789)
         └── utils/            ← Lưu trữ NVS cấu hình, logger
 ```
@@ -162,7 +162,7 @@ Xem toàn văn lịch sử phát triển chi tiết tại **[`CHANGELOG.md`](./C
   - 🚀 **Chuẩn hóa Giao diện Thực tế**: Bố cục Dashboard sắc nét, độ tương phản cao, tối ưu 100% diện tích màn hình LCD 2.8" (320 × 240).
   - 🛑 **Biển Giới Hạn Tốc Độ Thường Trực**: Luôn hiển thị biển tròn viền đỏ nền trắng số đen chuẩn giao thông VN, tích hợp bộ nhớ lưu giữ tốc độ gần nhất khi Waze tạm thời chưa có dữ liệu (`lim = 0`).
   - 📷 **Phóng to Icon Cảnh báo 1.5x (38 × 38 px)**: Tách riêng icon Camera/đèn tín hiệu và cự ly mét, triệt tiêu hoàn toàn hiện tượng đè chữ.
-  - 🪞 **Lật Gương Hắt Kính Ngang (Horizontal Mirror Flip)**: Can thiệp trực tiếp thanh ghi phần cứng LCD MADCTL để lật ngược trục X hắt lên kính lái thuận mắt; hỗ trợ chuyển đổi linh hoạt qua nút cảm ứng `LẬT` và nút cứng `BOOT` (GPIO 0).
+  - 🪞 **Lật Gương Hắt Kính Ngang (Horizontal Mirror Flip)**: Can thiệp trực tiếp thanh ghi phần cứng LCD MADCTL để lật ngược trục X hắt lên kính lái thuận mắt; chuyển đổi bằng cách chạm bất kỳ đâu trên màn hình (toàn màn hình, không có nút riêng).
 * **[v1.3.1] (2026-09-15)**:
   - ↗️ Triển khai bộ vẽ vector động bằng LVGL Canvas cho toàn bộ mũi tên chỉ hướng (thân dày bo cong, U-turn chữ U ngược, bùng binh).
   - 🔘 Bổ sung cơ chế lật màn hình bằng nút vật lý `BOOT` trên bo mạch.

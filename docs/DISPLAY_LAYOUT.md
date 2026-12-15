@@ -1,7 +1,9 @@
 # DISPLAY_LAYOUT.md — WazeHUD Screen Layout
 
 > Coordinate reference for `hud_screen.h`. All pixel offsets must be defined as `constexpr` constants.
-> Screen: 240 × 320 px, portrait, ILI9341. LVGL v8.3.x, RGB565 color.
+> Screen: 240 × 320 px, portrait, ST7789 (per `platformio.ini`). LVGL v8.3.x. Main screen color is RGB565; the turn icon canvas is ARGB8888 with alpha (see Turn Icon Sizes).
+>
+> Mirror toggle: there is no on-screen button. A touch anywhere on the screen toggles the horizontal mirror flip. The layout reserves no space for a mirror control.
 
 ---
 
@@ -85,7 +87,7 @@ constexpr int ZONE_AVG_W   = 240, ZONE_AVG_H   = 40;
 
 | Element | Position | Size | Notes |
 |---------|----------|------|-------|
-| Turn arrow icon | top-right, x=132 y=40 | 96x96 px | Bitmap from turn_icons.h |
+| Turn arrow icon | top-right, x=132 y=40 | 96x96 px | ARGB8888 canvas with alpha, drawn by the turn icon renderer |
 | Distance text | below icon | 16px | "<- 250 m" or "250 m ->" |
 | Next street | below distance | 16px | st2, max 2 lines, clip |
 | Roundabout exit | overlay on icon | 24px bold | when trn=10/11/12/20, show exit number |
@@ -191,7 +193,7 @@ constexpr uint32_t COLOR_STREET_DAY  = 0x424242;  // dark gray
 
 ## Turn Icon Sizes
 
-All 20 turn icons are 96x96 px monochrome bitmaps stored as `const uint8_t[]` arrays in `turn_icons.h`.
+The turn icon is 96x96 px. It is drawn into an ARGB8888 canvas with an alpha channel, so the background stays transparent over the HUD. Icon shapes are defined in `turn_icons.h`. Icon data is not monochrome bitmap.
 
 | trn code | Icon name | Description |
 |---:|---|---|

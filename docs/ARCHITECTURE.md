@@ -73,7 +73,7 @@
                             │
                    LVGL: update widgets
                             │
-                   TFT_eSPI: flush to ILI9341
+                   TFT_eSPI: flush to ST7789
 ```
 
 ---
@@ -94,7 +94,9 @@
 - Packs bytes into chunk_t → sends to g_hlp_rx_queue.
 - Must NOT block >10 ms. Must NOT call LVGL or Preferences.
 
-#### wifi_rx_task (Core 0, priority 6)
+#### wifi_rx_task (Core 0, priority 6) — compiled out
+> WiFi is disabled at compile time (`ENABLE_WIFI_TRANSPORT`, default 0 in `firmware/src/config.h`). This task is not created in the supported build. Bluetooth SPP is the supported transport.
+
 - Accepts WebSocket connections from Waze Mod.
 - Each WS text message → chunk_t → g_hlp_rx_queue.
 - Handles WebSocket-level ping/pong automatically.
@@ -155,7 +157,7 @@ constexpr EventBits_t LINK_STALE      = BIT3;  // set by protocol_task on timeou
 9.  g_link_event_group = xEventGroupCreate()
 10. hlp_rx_init(&g_hlp_receiver, on_hlp_line, nullptr)
 11. spp_transport_start("WazeHUD")
-12. if (nvs_config.wifi_enabled): wifi_transport_start()
+12. #if ENABLE_WIFI_TRANSPORT: wifi_transport_start() (off by default)
 13. xTaskCreatePinnedToCore(render_task, ..., 1)   ← Core 1
 14. xTaskCreatePinnedToCore(protocol_task, ..., 0)  ← Core 0
 ```
