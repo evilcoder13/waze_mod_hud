@@ -67,6 +67,12 @@ constexpr uint8_t HLP_WANT_RATE_WIFI = 4;
 // ==========================================
 // WiFi & WebSocket Configuration
 // ==========================================
+// WiFi/WebSocket transport is disabled: the device is used over Bluetooth SPP only.
+// Set to 1 (build flag or here) to re-enable WifiTransport, its RX task and the
+// wifi_enabled config item. Code paths are kept compiled out when 0.
+#ifndef ENABLE_WIFI_TRANSPORT
+#define ENABLE_WIFI_TRANSPORT 0
+#endif
 constexpr uint16_t WS_SERVER_PORT = 8765;
 constexpr const char* WS_PATH     = "/hlp";
 constexpr const char* WS_SUBPROTO = "hlp.v1";

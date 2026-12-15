@@ -11,7 +11,9 @@
 #include "hlp/hlp_messages.h"
 #include "hlp/hlp_state.h"
 #include "transport/spp_transport.h"
+#if ENABLE_WIFI_TRANSPORT
 #include "transport/wifi_transport.h"
+#endif
 #include "display/display_driver.h"
 #include "display/hud_screen.h"
 
@@ -24,15 +26,17 @@ static SemaphoreHandle_t s_lvgl_mutex = nullptr;
 
 static HudState s_active_hud_state;
 static HlpRx s_hlp_rx;
-static uint8_t s_active_transport = 0; // 0 = SPP, 1 = WiFi
+static uint8_t s_active_transport = 0; // 0 = SPP, 1 = WiFi (WiFi only if ENABLE_WIFI_TRANSPORT)
 
 static void sendLineToActiveTransport(const char* line, void* user) {
     if (!line) return;
-    if (s_active_transport == 0) {
-        SppTransport::sendLine(line);
-    } else {
+#if ENABLE_WIFI_TRANSPORT
+    if (s_active_transport == 1) {
         WifiTransport::sendLine(line);
+        return;
     }
+#endif
+    SppTransport::sendLine(line);
 }
 
 static void onHlpStateUpdate(const HudState& state, void* user) {
@@ -47,15 +51,24 @@ static void onHlpLineParsed(const char* line, size_t length, void* user) {
 }
 
 // Protocol Task: handles framing, handshake, stale detection, UI dispatch
+static void setScreenIfChanged(ScreenState& current, ScreenState next) {
+    if (current == next) return;
+    current = next;
+    if (s_lvgl_mutex && xSemaphoreTake(s_lvgl_mutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+        HudScreen::setScreenState(next);
+        xSemaphoreGive(s_lvgl_mutex);
+    }
+}
+
 static void protocolTask(void* param) {
     LOG_I("protocolTask started on Core %d", xPortGetCoreID());
 
     hlp_rx_init(&s_hlp_rx, onHlpLineParsed, nullptr);
 
     bool was_spp_connected = false;
-    bool was_wifi_connected = false;
     ScreenState current_screen = ScreenState::CONNECTING;
 
+    // Apply the initial screen (current_screen already starts as CONNECTING).
     if (s_lvgl_mutex && xSemaphoreTake(s_lvgl_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
         HudScreen::setScreenState(ScreenState::CONNECTING);
         xSemaphoreGive(s_lvgl_mutex);
@@ -65,7 +78,11 @@ static void protocolTask(void* param) {
 
     while (true) {
         bool spp_up = SppTransport::isConnected();
+#if ENABLE_WIFI_TRANSPORT
         bool wifi_up = WifiTransport::isConnected();
+#else
+        bool wifi_up = false;
+#endif
 
         // 1. Detect Connection Changes
         if (spp_up && !was_spp_connected) {
@@ -78,6 +95,8 @@ static void protocolTask(void* param) {
         }
         was_spp_connected = spp_up;
 
+#if ENABLE_WIFI_TRANSPORT
+        static bool was_wifi_connected = false;
         if (wifi_up && !was_wifi_connected) {
             if (!spp_up) {
                 LOG_I("WiFi WS connected and SPP inactive, switching to WiFi transport");
@@ -86,13 +105,17 @@ static void protocolTask(void* param) {
             }
         }
         was_wifi_connected = wifi_up;
+#endif
 
         // 2. Consume incoming bytes from transports
         if (xQueueReceive(s_hlp_queue, &chunk, pdMS_TO_TICKS(20)) == pdTRUE) {
+#if ENABLE_WIFI_TRANSPORT
             // Prioritize SPP over WiFi
             if (spp_up && chunk.transport_id == 1) {
                 // Drop WiFi packet if SPP is active
-            } else {
+            } else
+#endif
+            {
                 s_active_transport = chunk.transport_id;
                 hlp_rx_feed(&s_hlp_rx, chunk.bytes, chunk.length);
             }
@@ -103,43 +126,39 @@ static void protocolTask(void* param) {
         bool link_up = spp_up || wifi_up;
 
         if (!link_up) {
-            if (current_screen != ScreenState::CONNECTING) {
-                current_screen = ScreenState::CONNECTING;
-                if (s_lvgl_mutex && xSemaphoreTake(s_lvgl_mutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-                    HudScreen::setScreenState(ScreenState::CONNECTING);
-                    xSemaphoreGive(s_lvgl_mutex);
-                }
-            }
-        } else {
-            // Connected: check stale condition (3000ms timeout)
-            if (s_active_hud_state.last_rx_ms > 0 && (now - s_active_hud_state.last_rx_ms > HLP_STALE_TIMEOUT_MS)) {
-                if (current_screen != ScreenState::NO_SIGNAL) {
-                    current_screen = ScreenState::NO_SIGNAL;
-                    if (s_lvgl_mutex && xSemaphoreTake(s_lvgl_mutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-                        HudScreen::setScreenState(ScreenState::NO_SIGNAL);
-                        xSemaphoreGive(s_lvgl_mutex);
-                    }
-                }
-            } else if (s_active_hud_state.last_rx_ms > 0) {
-                if (current_screen != ScreenState::HUD_ACTIVE) {
-                    current_screen = ScreenState::HUD_ACTIVE;
-                    if (s_lvgl_mutex && xSemaphoreTake(s_lvgl_mutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-                        HudScreen::setScreenState(ScreenState::HUD_ACTIVE);
-                        xSemaphoreGive(s_lvgl_mutex);
-                    }
-                }
+            setScreenIfChanged(current_screen, ScreenState::CONNECTING);
+            continue;
+        }
 
-                // Update UI data
-                if (s_lvgl_mutex && xSemaphoreTake(s_lvgl_mutex, pdMS_TO_TICKS(20)) == pdTRUE) {
-                    HudState state_copy;
-                    if (s_state_mutex && xSemaphoreTake(s_state_mutex, pdMS_TO_TICKS(10)) == pdTRUE) {
-                        state_copy = s_active_hud_state;
-                        xSemaphoreGive(s_state_mutex);
-                    }
-                    HudScreen::updateData(state_copy);
-                    xSemaphoreGive(s_lvgl_mutex);
-                }
-            }
+        // Link-loss detection uses the last valid message of ANY type (incl. ping).
+        uint32_t last_rx = hlp_last_rx_ms();
+        if (last_rx == 0) {
+            continue; // connected, nothing received yet
+        }
+
+        if (now - last_rx > HLP_STALE_TIMEOUT_MS) {
+            setScreenIfChanged(current_screen, ScreenState::NO_SIGNAL);
+            continue;
+        }
+
+        setScreenIfChanged(current_screen, ScreenState::HUD_ACTIVE);
+
+        // Snapshot the state under the state mutex. If it is busy, keep the
+        // last good frame on screen rather than rendering zeroed state.
+        HudState state_copy;
+        bool have_copy = false;
+        if (s_state_mutex && xSemaphoreTake(s_state_mutex, pdMS_TO_TICKS(10)) == pdTRUE) {
+            state_copy = s_active_hud_state;
+            have_copy = true;
+            xSemaphoreGive(s_state_mutex);
+        }
+        if (!have_copy) {
+            continue;
+        }
+
+        if (s_lvgl_mutex && xSemaphoreTake(s_lvgl_mutex, pdMS_TO_TICKS(20)) == pdTRUE) {
+            HudScreen::updateData(state_copy);
+            xSemaphoreGive(s_lvgl_mutex);
         }
     }
 }
@@ -168,7 +187,9 @@ void setup() {
 
     // 4. Start Transports
     SppTransport::init(s_hlp_queue, DEVICE_NAME);
+#if ENABLE_WIFI_TRANSPORT
     WifiTransport::init(s_hlp_queue);
+#endif
 
     // 5. Start Core 1 Render Task & Core 0 Protocol Task
     DisplayDriver::startRenderTask();

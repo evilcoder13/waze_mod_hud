@@ -1,3 +1,7 @@
+#include "config.h"
+
+#if ENABLE_WIFI_TRANSPORT
+
 #include "wifi_transport.h"
 #include <WiFi.h>
 #include <WebSocketsServer.h>
@@ -95,3 +99,5 @@ void WifiTransport::sendLine(const char* line) {
 bool WifiTransport::isConnected() {
     return s_ws_client_connected;
 }
+
+#endif // ENABLE_WIFI_TRANSPORT
