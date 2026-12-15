@@ -1,5 +1,7 @@
 name: Build and Release Firmware
 
+# Pushes to main and manual runs only build and upload workflow artifacts.
+# A GitHub Release is created only when a version tag (v*) is pushed.
 on:
   push:
     branches:
@@ -17,10 +19,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
 
@@ -39,8 +41,8 @@ jobs:
         run: |
           BOOT_APP0=$(find ~/.platformio/packages -name "boot_app0.bin" | head -n 1)
           if [ -z "$BOOT_APP0" ]; then
-            echo "boot_app0.bin not found in ~/.platformio/packages, downloading fallback..."
-            curl -fsSL https://raw.githubusercontent.com/espressif/arduino-esp32/master/tools/partitions/boot_app0.bin -o boot_app0.bin
+            echo "boot_app0.bin not found in ~/.platformio/packages, downloading fallback from arduino-esp32 tag 2.0.17..."
+            curl -fsSL https://raw.githubusercontent.com/espressif/arduino-esp32/2.0.17/tools/partitions/boot_app0.bin -o boot_app0.bin
             BOOT_APP0="boot_app0.bin"
           fi
           echo "Using boot_app0 from: $BOOT_APP0"
@@ -56,46 +58,23 @@ jobs:
             0x10000 .pio/build/esp32dev/firmware.bin
 
       - name: Upload Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: wazehud-cyd-binaries
           path: |
             firmware/wazehud_cyd_factory_all_in_one_0x0.bin
             firmware/.pio/build/esp32dev/firmware.bin
 
-      - name: Prepare Release Name & Tag
-        id: release_info
-        run: |
-          VERSION=$(grep 'FIRMWARE_VERSION' firmware/src/config.h | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
-          if [ -z "$VERSION" ]; then
-            VERSION="1.3.0"
-          fi
-          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            TAG="${GITHUB_REF#refs/tags/}"
-          else
-            TAG="v${VERSION}.$(date +'%Y%m%d%H%M%S')"
-          fi
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-          echo "name=Release $TAG" >> $GITHUB_OUTPUT
-
-      - name: Create GitHub Release
-        id: create_release
-        uses: softprops/action-gh-release@v2
+      - name: Create GitHub Release (version tag only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
-          tag_name: ${{ steps.release_info.outputs.tag }}
-          name: ${{ steps.release_info.outputs.name }}
+          tag_name: ${{ github.ref_name }}
+          name: Release ${{ github.ref_name }}
           draft: false
           prerelease: false
           files: |
             firmware/wazehud_cyd_factory_all_in_one_0x0.bin
             firmware/.pio/build/esp32dev/firmware.bin
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Clean up old releases (keep only latest 3)
-        uses: dev-drprasad/delete-older-releases@v0.3.3
-        with:
-          keep_latest: 3
-          delete_tags: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

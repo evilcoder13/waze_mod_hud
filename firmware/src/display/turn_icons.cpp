@@ -26,6 +26,14 @@ const char* get_alert_name_vi(int alr_code) {
     }
 }
 
+// Turn arrows are authored on a 48x48 grid and scaled 2x to the 96x96 canvas.
+static inline lv_point_t tp(int x, int y) {
+    lv_point_t p;
+    p.x = (lv_coord_t)(x * 2);
+    p.y = (lv_coord_t)(y * 2);
+    return p;
+}
+
 void draw_turn_arrow_canvas(lv_obj_t* canvas, int trn_code, lv_color_t color) {
     if (!canvas) return;
     lv_canvas_fill_bg(canvas, lv_color_hex(0x000000), LV_OPA_TRANSP);
@@ -33,7 +41,7 @@ void draw_turn_arrow_canvas(lv_obj_t* canvas, int trn_code, lv_color_t color) {
     lv_draw_line_dsc_t line_dsc;
     lv_draw_line_dsc_init(&line_dsc);
     line_dsc.color = color;
-    line_dsc.width = 6;
+    line_dsc.width = 12;            // thick stroke for 96px icon
     line_dsc.round_start = 1;
     line_dsc.round_end = 1;
 
@@ -43,86 +51,89 @@ void draw_turn_arrow_canvas(lv_obj_t* canvas, int trn_code, lv_color_t color) {
     tri_dsc.bg_opa = LV_OPA_COVER;
     tri_dsc.border_width = 0;
 
+    // Helper: draw a polyline (n points, grid coords) then a filled head (3 points, grid coords)
+    auto shaft = [&](const lv_point_t* grid, int n) {
+        lv_point_t pts[5];
+        for (int i = 0; i < n; i++) pts[i] = tp(grid[i].x, grid[i].y);
+        lv_canvas_draw_line(canvas, pts, n, &line_dsc);
+    };
+    auto head = [&](const lv_point_t* grid) {
+        lv_point_t pts[3];
+        for (int i = 0; i < 3; i++) pts[i] = tp(grid[i].x, grid[i].y);
+        lv_canvas_draw_polygon(canvas, pts, 3, &tri_dsc);
+    };
+
     switch (trn_code) {
         case 1:
         case 19: {
-            lv_point_t p[2] = { {24, 42}, {24, 18} };
-            lv_canvas_draw_line(canvas, p, 2, &line_dsc);
-            lv_point_t head[3] = { {13, 21}, {24, 6}, {35, 21} };
-            lv_canvas_draw_polygon(canvas, head, 3, &tri_dsc);
+            lv_point_t p[2] = { {24, 40}, {24, 16} };
+            shaft(p, 2);
+            lv_point_t h[3] = { {12, 22}, {24, 5}, {36, 22} };
+            head(h);
             break;
         }
-
         case 2:
         case 6: {
-            lv_point_t p[3] = { {34, 42}, {34, 24}, {17, 24} };
-            lv_canvas_draw_line(canvas, p, 3, &line_dsc);
-            lv_point_t head[3] = { {20, 14}, {6, 24}, {20, 34} };
-            lv_canvas_draw_polygon(canvas, head, 3, &tri_dsc);
+            lv_point_t p[3] = { {36, 40}, {36, 24}, {16, 24} };
+            shaft(p, 3);
+            lv_point_t h[3] = { {20, 13}, {4, 24}, {20, 35} };
+            head(h);
             break;
         }
-
         case 3:
         case 7: {
-            lv_point_t p[3] = { {14, 42}, {14, 24}, {31, 24} };
-            lv_canvas_draw_line(canvas, p, 3, &line_dsc);
-            lv_point_t head[3] = { {28, 14}, {42, 24}, {28, 34} };
-            lv_canvas_draw_polygon(canvas, head, 3, &tri_dsc);
+            lv_point_t p[3] = { {12, 40}, {12, 24}, {32, 24} };
+            shaft(p, 3);
+            lv_point_t h[3] = { {28, 13}, {44, 24}, {28, 35} };
+            head(h);
             break;
         }
-
         case 4:
         case 13:
         case 15: {
-            lv_point_t p[3] = { {30, 42}, {30, 28}, {16, 16} };
-            lv_canvas_draw_line(canvas, p, 3, &line_dsc);
-            lv_point_t head[3] = { {24, 8}, {8, 10}, {14, 26} };
-            lv_canvas_draw_polygon(canvas, head, 3, &tri_dsc);
+            lv_point_t p[3] = { {30, 42}, {30, 27}, {15, 14} };
+            shaft(p, 3);
+            lv_point_t h[3] = { {24, 5}, {7, 8}, {16, 25} };
+            head(h);
             break;
         }
-
         case 5:
         case 14:
         case 16: {
-            lv_point_t p[3] = { {18, 42}, {18, 28}, {32, 16} };
-            lv_canvas_draw_line(canvas, p, 3, &line_dsc);
-            lv_point_t head[3] = { {24, 8}, {40, 10}, {34, 26} };
-            lv_canvas_draw_polygon(canvas, head, 3, &tri_dsc);
+            lv_point_t p[3] = { {18, 42}, {18, 27}, {33, 14} };
+            shaft(p, 3);
+            lv_point_t h[3] = { {24, 5}, {41, 8}, {32, 25} };
+            head(h);
             break;
         }
-
         case 8:
         case 9:
         case 20: {
-            lv_point_t p[5] = { {34, 42}, {34, 18}, {30, 9}, {18, 9}, {14, 26} };
-            lv_canvas_draw_line(canvas, p, 5, &line_dsc);
-            lv_point_t head[3] = { {6, 23}, {14, 39}, {22, 23} };
-            lv_canvas_draw_polygon(canvas, head, 3, &tri_dsc);
+            lv_point_t p[5] = { {34, 42}, {34, 18}, {30, 9}, {18, 9}, {14, 24} };
+            shaft(p, 5);
+            lv_point_t h[3] = { {5, 24}, {14, 40}, {23, 24} };
+            head(h);
             break;
         }
-
         case 10:
         case 11:
         case 12: {
             lv_draw_arc_dsc_t arc_dsc;
             lv_draw_arc_dsc_init(&arc_dsc);
             arc_dsc.color = color;
-            arc_dsc.width = 5;
-            lv_canvas_draw_arc(canvas, 24, 26, 14, 45, 330, &arc_dsc);
-
-            lv_point_t head[3] = { {33, 12}, {41, 23}, {29, 21} };
-            lv_canvas_draw_polygon(canvas, head, 3, &tri_dsc);
+            arc_dsc.width = 10;
+            lv_canvas_draw_arc(canvas, 48, 52, 28, 45, 330, &arc_dsc);
+            lv_point_t h[3] = { {34, 12}, {44, 26}, {28, 24} };
+            head(h);
             break;
         }
-
         case 17: {
-            lv_point_t pole[2] = { {16, 42}, {16, 9} };
-            lv_canvas_draw_line(canvas, pole, 2, &line_dsc);
-            lv_point_t flag[3] = { {16, 9}, {38, 19}, {16, 29} };
-            lv_canvas_draw_polygon(canvas, flag, 3, &tri_dsc);
+            lv_point_t pole[2] = { {14, 44}, {14, 6} };
+            shaft(pole, 2);
+            lv_point_t flag[3] = { {14, 6}, {42, 17}, {14, 28} };
+            head(flag);
             break;
         }
-
         default:
             break;
     }

@@ -2,6 +2,18 @@
 
 Tất cả những thay đổi nổi bật của dự án **WazeHUD CYD** sẽ được lưu lại tại tài liệu này theo quy chuẩn [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- **Removed** the on-screen mirror (`LẬT`) button. A touch anywhere on the screen now toggles the mirror flip.
+- **Fixed** a mutex deadlock in the touch-triggered mirror flip.
+- **Changed** the turn icon to 96x96 px, drawn into an ARGB8888 canvas with alpha.
+- **Reduced** redundant screen redraws.
+- **Fixed** session and link-loss handling.
+- **Disabled** the WiFi WebSocket transport at compile time (`ENABLE_WIFI_TRANSPORT`, default 0). Bluetooth SPP is the supported transport.
+- **Fixed** the CI release workflow. Pushes to `main` now build workflow artifacts only. GitHub Releases are created only for `v*` tags, and the old-release cleanup step is removed.
+
+---
+
 ## [v1.5.1] - 2026-10-12
 
 ### 🛠️ Sửa lỗi Phần cứng Cảm ứng & Hoàn thiện Giao diện (Touch Controller Fix & UI Polish)
