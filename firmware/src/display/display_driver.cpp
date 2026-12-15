@@ -22,8 +22,10 @@ static lv_disp_draw_buf_t s_draw_buf;
 static lv_color_t s_buf1[SCREEN_WIDTH * 10];
 static lv_color_t s_buf2[SCREEN_WIDTH * 10];
 
-// Mirror HUD state: 0 = Normal Landscape (Rotation 1), 1 = Mirrored HUD (Rotation 5 - Flip Ngang)
-static bool s_is_mirrored = false;
+// Mirror HUD state: false = Normal Landscape (MADCTL 0x68), true = Mirrored HUD (MADCTL 0xE8)
+static volatile bool s_is_mirrored = false;
+// Set from touch / BOOT button; consumed by renderTask outside the LVGL lock
+static volatile bool s_mirror_pending = false;
 
 static void my_disp_flush(lv_disp_drv_t *disp, const lv_area_t *area, lv_color_t *color_p) {
     uint32_t w = (area->x2 - area->x1 + 1);
@@ -93,15 +95,14 @@ static void my_touchpad_read(lv_indev_drv_t *indev_driver, lv_indev_data_t *data
     }
 
     data->state = LV_INDEV_STATE_REL;
-    // If user tapped on top bar or HUD toggle area, toggle mirror mode
+    // A single tap anywhere on the screen flips the HUD. Flip is requested once
+    // on release, so one press produces exactly one toggle.
     if (s_last_touched) {
         uint32_t press_duration = millis() - s_touch_press_time;
         LOG_I("TOUCH RELEASED after %u ms at last pos (%d, %d)", press_duration, s_last_x, s_last_y);
         if (press_duration >= 40 && press_duration <= 1500) {
-            if (s_last_y <= 60 || s_last_x >= 210) {
-                LOG_I("Touch tap on HUD toggle button recognized! Toggling Mirror HUD mode");
-                DisplayDriver::toggleMirror();
-            }
+            LOG_I("Tap recognized! Requesting Mirror HUD toggle");
+            DisplayDriver::requestMirrorToggle();
         }
     }
     s_last_touched = false;
@@ -113,24 +114,31 @@ void DisplayDriver::setBrightness(uint8_t percent) {
     ledcWrite(BL_PWM_CHANNEL, duty);
 }
 
-void DisplayDriver::toggleMirror() {
-    s_is_mirrored = !s_is_mirrored;
+void DisplayDriver::requestMirrorToggle() {
+    s_mirror_pending = true;
+}
+
+// Runs only in renderTask, which is also the task that performs LVGL flushes,
+// so SPI access here does not race with the display driver. Never called while
+// s_lvgl_mutex is held, so the mutex is taken at most once below.
+static void applyMirrorToggle() {
+    bool next = !s_is_mirrored;
+    s_is_mirrored = next;
+
     s_tft.startWrite();
     s_tft.writecommand(TFT_MADCTL);
-    if (s_is_mirrored) {
-        // Horizontal Mirror Flip (FLIP NGANG) for windshield reflection:
-        // MX=1, MY=1, MV=1 (0xE8) -> Inverts left/right so mirror reflections read correctly
+    if (next) {
+        // Horizontal mirror (windshield reflection): MX=1, MY=1, MV=1 (0xE8)
         s_tft.writedata(TFT_MAD_MX | TFT_MAD_MY | TFT_MAD_MV | TFT_MAD_COLOR_ORDER);
         LOG_I("HUD Mode: Windshield Mirror Reflection (Horizontal Flip MADCTL 0xE8)");
     } else {
-        // Normal Landscape Direct View: MX=1, MY=0, MV=1 (0x68)
+        // Normal landscape direct view: MX=1, MY=0, MV=1 (0x68)
         s_tft.writedata(TFT_MAD_MX | TFT_MAD_MV | TFT_MAD_COLOR_ORDER);
         LOG_I("HUD Mode: Normal Direct View (Landscape MADCTL 0x68)");
     }
     s_tft.endWrite();
 
     if (s_lvgl_mutex && xSemaphoreTake(s_lvgl_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-        HudScreen::updateMirrorButton(s_is_mirrored);
         lv_obj_invalidate(lv_scr_act());
         xSemaphoreGive(s_lvgl_mutex);
     }
@@ -155,11 +163,17 @@ static void renderTask(void* param) {
             uint32_t now = millis();
             if (now - last_btn_press_time > 300) { // Debounce 300ms
                 LOG_I("Hardware BOOT button pressed! Toggling HUD mirror mode");
-                DisplayDriver::toggleMirror();
+                DisplayDriver::requestMirrorToggle();
                 last_btn_press_time = now;
             }
         }
         last_btn_state = btn_state;
+
+        // Apply a pending mirror flip before taking the LVGL lock (never nested)
+        if (s_mirror_pending) {
+            s_mirror_pending = false;
+            applyMirrorToggle();
+        }
 
         if (s_lvgl_mutex && xSemaphoreTake(s_lvgl_mutex, pdMS_TO_TICKS(20)) == pdTRUE) {
             lv_timer_handler();

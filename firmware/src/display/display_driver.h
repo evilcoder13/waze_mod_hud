@@ -8,7 +8,9 @@ class DisplayDriver {
 public:
     static bool init(SemaphoreHandle_t lvgl_mutex);
     static void setBrightness(uint8_t percent);
-    static void toggleMirror();
+    // Safe to call from any context holding or not holding s_lvgl_mutex.
+    // The flip itself is performed by the render task outside the LVGL lock.
+    static void requestMirrorToggle();
     static bool isMirrored();
     static void startRenderTask();
 };
