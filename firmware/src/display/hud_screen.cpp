@@ -57,14 +57,14 @@ static void set_label_text(lv_obj_t* lbl, const char* txt) {
 
 static void set_text_color(lv_obj_t* obj, uint32_t hex) {
     lv_color_t c = lv_color_hex(hex);
-    if (!lv_color_eq(lv_obj_get_style_text_color(obj, 0), c)) {
+    if (lv_obj_get_style_text_color(obj, 0).full != c.full) {
         lv_obj_set_style_text_color(obj, c, 0);
     }
 }
 
 static void set_bg_color(lv_obj_t* obj, uint32_t hex) {
     lv_color_t c = lv_color_hex(hex);
-    if (!lv_color_eq(lv_obj_get_style_bg_color(obj, 0), c)) {
+    if (lv_obj_get_style_bg_color(obj, 0).full != c.full) {
         lv_obj_set_style_bg_color(obj, c, 0);
     }
 }
